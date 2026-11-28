@@ -70,10 +70,8 @@
                     buildPkgs = pkgsForHost.buildPackages;
                     gccWin32 = buildPkgs.wrapCC (
                       buildPkgs.gcc-unwrapped.override {
-                        threadsCross = {
-                          model = "win32";
-                          package = null;
-                        };
+                        # Use win32 threads instead of mcfgthreads.
+                        threadsCross = null;
                       }
                     );
                   in
@@ -172,6 +170,7 @@
                         withMp3lame = false;
                         withSpeex = false;
                         withSoxr = false;
+                        withRubberband = false;
                         withAmf = false;
                         withCelt = false;
                         # Disable X11 for headless
@@ -185,6 +184,9 @@
                         withSsh = false;
                         withSrt = false;
                         withBluray = false;
+                        # DVD demuxing dependencies are not supported by the MinGW package set.
+                        withDvdnav = !isWindows;
+                        withDvdread = !isWindows;
                         withOpencl = false;
                         withOpenmpt = false;
                         withVulkan = false;
@@ -214,7 +216,7 @@
                         # Some professional coedecs that we don't need
                         withOpenapv = false;
                         # Disable dav1d for static macOS builds
-                        withDav1d = if (isStatic && stdenv'.isDarwin) then false else true;
+                        withDav1d = if (isStatic && stdenv'.hostPlatform.isDarwin) then false else true;
                       }).overrideAttrs
                         (old: {
                           doCheck = false;
