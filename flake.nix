@@ -9,7 +9,7 @@
   };
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
   };
 
   outputs =
@@ -296,7 +296,7 @@
                   }))
                   gmpStatic
                 ]
-                ++ pkgsForHost.lib.optionals (pkgsForHost.stdenv.isLinux && !isStatic) [
+                ++ pkgsForHost.lib.optionals (pkgsForHost.stdenv.hostPlatform.isLinux && !isStatic) [
                   glib
                 ];
 
@@ -317,7 +317,7 @@
               ++ pkgsForHost.lib.optionals isStatic [
                 "-DENABLE_FULL_STATIC=ON"
               ]
-              ++ pkgsForHost.lib.optionals (pkgsForHost.stdenv.isLinux && !isStatic && !isWindows) [
+              ++ pkgsForHost.lib.optionals (pkgsForHost.stdenv.hostPlatform.isLinux && !isStatic && !isWindows) [
                 "-DENABLE_GIO=ON"
               ];
 
