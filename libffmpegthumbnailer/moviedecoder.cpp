@@ -408,10 +408,18 @@ void MovieDecoder::initializeFilterGraph(const AVRational& timeBase, const std::
     }
 
     previous = appendToneMappingFilters(previous, toneMapping);
-    previous = appendFilter(previous, "scale", "thumb_scale", createScaleString(size, maintainAspectRatio));
+
+    const auto rotation = getStreamRotation();
+    std::string scaleSize = size;
+    if (rotation == 1 || rotation == 2) {
+        // Scaling happens before the 90 degree rotation, so swap the requested width and height.
+        for (auto& c : scaleSize) {
+            c = c == 'w' ? 'h' : c == 'h' ? 'w' : c;
+        }
+    }
+    previous = appendFilter(previous, "scale", "thumb_scale", createScaleString(scaleSize, maintainAspectRatio));
     previous = appendFilter(previous, "format", "thumb_format", "pix_fmts=rgb24");
 
-    auto rotation = getStreamRotation();
     if (rotation == 3) {
         previous = appendFilter(previous, "rotate", "thumb_rotate", "PI");
     } else if (rotation != -1) {

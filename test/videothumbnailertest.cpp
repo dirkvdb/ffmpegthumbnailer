@@ -9,6 +9,7 @@
 extern "C" {
 #include <libavcodec/packet.h>
 #include <libavformat/avformat.h>
+#include <libavutil/display.h>
 #include <libavutil/dovi_meta.h>
 }
 
@@ -127,6 +128,53 @@ TEST_CASE("Dolby Vision stream configuration without decoded metadata")
             CHECK(buffer == reference);
         }
     }
+}
+
+TEST_CASE("Requested width and height apply to the rotated thumbnail")
+{
+    const std::string input = std::string(TEST_DATADIR) + "/test_progressive.apng";
+    VideoThumbnailer thumbnailer;
+    thumbnailer.setSeekPercentage(0);
+
+    auto generate = [&](const std::string& size, double rotation) {
+        AVFormatContext* raw = nullptr;
+        const int result = avformat_open_input(&raw, input.c_str(), nullptr, nullptr);
+        auto close = [](AVFormatContext* context) { avformat_close_input(&context); };
+        std::unique_ptr<AVFormatContext, decltype(close)> context(raw, close);
+        REQUIRE(result >= 0);
+        auto* parameters = context->streams[0]->codecpar;
+        auto* sideData = av_packet_side_data_new(&parameters->coded_side_data, &parameters->nb_coded_side_data,
+                                                AV_PKT_DATA_DISPLAYMATRIX, sizeof(int32_t) * 9, 0);
+        REQUIRE(sideData != nullptr);
+        av_display_rotation_set(reinterpret_cast<int32_t*>(sideData->data), rotation);
+        std::vector<uint8_t> buffer;
+        thumbnailer.setThumbnailSize(size);
+        return thumbnailer.generateThumbnail(input, Rgb, buffer, context.get());
+    };
+
+    // The 32x24 fixture is displayed as 24x32 after a quarter turn.
+    for (double rotation : {-90.0, 90.0}) {
+        INFO("rotation=" << rotation);
+        auto info = generate("w=12", rotation);
+        CHECK(info.width == 12);
+        CHECK(info.height == 16);
+
+        info = generate("h=16", rotation);
+        CHECK(info.width == 12);
+        CHECK(info.height == 16);
+
+        info = generate("w=64:h=16", rotation);
+        CHECK(info.width == 12);
+        CHECK(info.height == 16);
+
+        info = generate("16", rotation);
+        CHECK(info.width == 12);
+        CHECK(info.height == 16);
+    }
+
+    const auto info = generate("w=16", 180.0);
+    CHECK(info.width == 16);
+    CHECK(info.height == 12);
 }
 
 TEST_CASE("C++ API Usage")
