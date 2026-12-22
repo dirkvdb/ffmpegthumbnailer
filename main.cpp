@@ -247,7 +247,7 @@ int main(int argc, char** argv)
         videoThumbnailer.setPreferEmbeddedMetadata(preferEmbeddedMetadata);
 
         if (!seekTime.empty()) {
-            std::cout << "Seeking to time: " << escapeForOutput(seekTime) << std::endl;
+            std::cerr << "Seeking to time: " << escapeForOutput(seekTime) << std::endl;
             videoThumbnailer.setSeekTime(seekTime);
         } else {
             videoThumbnailer.setSeekPercentage(seekPercentage);
