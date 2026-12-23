@@ -30,6 +30,25 @@ function(check_missing_file filename escaped_filename)
     endif()
 endfunction()
 
+# The seek message must not end up in an image written to stdout.
+function(check_piped_image)
+    set(command "${THUMBNAILER}" -i "${CMAKE_CURRENT_LIST_DIR}/test_sample.flv" -c rgb -t 00:00:01)
+    set(piped "${TEST_WORKDIR}/piped.rgb")
+    set(saved "${TEST_WORKDIR}/saved.rgb")
+    file(REMOVE "${piped}" "${saved}")
+
+    execute_process(COMMAND ${command} -o - OUTPUT_FILE "${piped}" ERROR_QUIET TIMEOUT 10)
+    execute_process(COMMAND ${command} -o "${saved}" OUTPUT_QUIET ERROR_QUIET TIMEOUT 10)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E compare_files "${piped}" "${saved}"
+        RESULT_VARIABLE result
+    )
+    if(NOT "${result}" STREQUAL "0")
+        message(FATAL_ERROR "Image written to stdout differs from the image written to a file")
+    endif()
+endfunction()
+check_piped_image()
+
 string(ASCII 27 esc)
 string(ASCII 7 bell)
 string(ASCII 127 del)

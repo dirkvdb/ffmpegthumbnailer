@@ -139,8 +139,7 @@ foreach(variant plain offset)
             file(REMOVE "${thumbnail}")
             set(case "${variant}/${second}s (${seek_mode} -t ${seek_argument})")
 
-            # Write RGB to a file since absolute-time seeking also prints a
-            # status line to stdout. A bare number means percentage to the CLI.
+            # A bare number means percentage to the CLI.
             execute_process(
                 COMMAND "${THUMBNAILER}" -i "${video}" -o "${thumbnail}"
                     -c rgb -s 0 -t "${seek_argument}"
