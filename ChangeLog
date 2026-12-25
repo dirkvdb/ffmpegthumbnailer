@@ -1,3 +1,9 @@
+FFmpegThumbnailer 2.4.3
+- Return the fallback thumbnail when smart frame selection fails
+- Honor the requested thumbnail width and height after video rotation
+- Send seek messages to stderr so they don't corrupt thumbnails written to stdout
+- Preserve the original aspect ratio of audio cover art thumbnails
+
 FFmpegThumbnailer 2.4.2
 - Avoid failed seeks in static image content
 
