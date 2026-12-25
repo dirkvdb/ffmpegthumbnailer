@@ -182,7 +182,7 @@ VideoFrameInfo VideoThumbnailer::generateThumbnail(const string& videoFile, Imag
         } catch (const exception& e) {
             TraceMessage(ThumbnailerLogLevelError, std::string(e.what()) + ". Smart frame selection failed. Retrying without smart frame detection.");
             m_SmartFrameSelection = false;
-            generateThumbnail(videoFile, imageWriter, pAvContext);
+            return generateThumbnail(videoFile, imageWriter, pAvContext);
         }
     } else {
         movieDecoder.getScaledVideoFrame(m_ThumbnailSize, m_MaintainAspectRatio, videoFrame);

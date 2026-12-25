@@ -202,6 +202,21 @@ TEST_CASE("C++ API Usage")
         CHECK_FALSE(buffer.empty());
     }
 
+    SECTION("SmartFrameSelectionFallsBackOnShortVideos")
+    {
+        // The fixture has three frames, fewer than smart frame selection decodes.
+        const std::string input = std::string(TEST_DATADIR) + "/test_progressive.apng";
+
+        std::vector<uint8_t> expected;
+        videoThumbnailer.generateThumbnail(input, Rgb, expected);
+        REQUIRE_FALSE(expected.empty());
+
+        std::vector<uint8_t> buffer;
+        videoThumbnailer.setSmartFrameSelection(true);
+        videoThumbnailer.generateThumbnail(input, Rgb, buffer);
+        CHECK(buffer == expected);
+    }
+
     SECTION("CreateThumbStringSize")
     {
         std::string input = std::string(TEST_DATADIR) + "/test_sample.flv";
