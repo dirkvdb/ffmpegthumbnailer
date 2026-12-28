@@ -2,6 +2,7 @@
 
 #include <catch.hpp>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -175,6 +176,60 @@ TEST_CASE("Requested width and height apply to the rotated thumbnail")
     const auto info = generate("w=16", 180.0);
     CHECK(info.width == 16);
     CHECK(info.height == 12);
+}
+
+TEST_CASE("Thumbnails follow the rotation and mirroring of the display matrix")
+{
+    const std::string input = std::string(TEST_DATADIR) + "/test_progressive.apng";
+    const int width = 32;
+    const int height = 24;
+    VideoThumbnailer thumbnailer;
+    thumbnailer.setSeekPercentage(0);
+    thumbnailer.setThumbnailSize(0);
+
+    // A video pixel at (x, y) is displayed at (a * x + c * y, b * x + d * y).
+    auto generate = [&](int a, int b, int c, int d, std::vector<uint8_t>& buffer) {
+        AVFormatContext* raw = nullptr;
+        const int result = avformat_open_input(&raw, input.c_str(), nullptr, nullptr);
+        auto close = [](AVFormatContext* context) { avformat_close_input(&context); };
+        std::unique_ptr<AVFormatContext, decltype(close)> context(raw, close);
+        REQUIRE(result >= 0);
+        auto* parameters = context->streams[0]->codecpar;
+        auto* sideData = av_packet_side_data_new(&parameters->coded_side_data, &parameters->nb_coded_side_data,
+                                                AV_PKT_DATA_DISPLAYMATRIX, sizeof(int32_t) * 9, 0);
+        REQUIRE(sideData != nullptr);
+        const int32_t one = 1 << 16;
+        const int32_t matrix[9] = {a * one, b * one, 0, c * one, d * one, 0, 0, 0, 1 << 30};
+        std::copy(std::begin(matrix), std::end(matrix), reinterpret_cast<int32_t*>(sideData->data));
+        return thumbnailer.generateThumbnail(input, Rgb, buffer, context.get());
+    };
+
+    std::vector<uint8_t> source;
+    generate(1, 0, 0, 1, source);
+    REQUIRE(source.size() == width * height * 3);
+
+    for (const auto& m : std::vector<std::vector<int>>{
+             {1, 0, 0, 1}, {0, 1, -1, 0}, {-1, 0, 0, -1}, {0, -1, 1, 0}, // rotated
+             {-1, 0, 0, 1}, {1, 0, 0, -1}, {0, 1, 1, 0}, {0, -1, -1, 0}, // mirrored
+         }) {
+        INFO("matrix=" << m[0] << " " << m[1] << " " << m[2] << " " << m[3]);
+        const int displayWidth = m[0] != 0 ? width : height;
+        const int displayHeight = m[0] != 0 ? height : width;
+        std::vector<uint8_t> expected(source.size());
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const int displayX = m[0] * x + m[2] * y + (m[0] + m[2] < 0 ? displayWidth - 1 : 0);
+                const int displayY = m[1] * x + m[3] * y + (m[1] + m[3] < 0 ? displayHeight - 1 : 0);
+                std::copy_n(&source[(y * width + x) * 3], 3, &expected[(displayY * displayWidth + displayX) * 3]);
+            }
+        }
+
+        std::vector<uint8_t> thumbnail;
+        const auto info = generate(m[0], m[1], m[2], m[3], thumbnail);
+        CHECK(info.width == displayWidth);
+        CHECK(info.height == displayHeight);
+        CHECK((thumbnail == expected));
+    }
 }
 
 TEST_CASE("C++ API Usage")
