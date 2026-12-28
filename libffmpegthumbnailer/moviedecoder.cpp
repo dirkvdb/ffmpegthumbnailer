@@ -409,7 +409,8 @@ void MovieDecoder::initializeFilterGraph(const AVRational& timeBase, const std::
 
     previous = appendToneMappingFilters(previous, toneMapping);
 
-    const auto rotation = getStreamRotation();
+    bool mirrored = false;
+    const auto rotation = getStreamRotation(mirrored);
     std::string scaleSize = size;
     if (rotation == 1 || rotation == 2) {
         // Scaling happens before the 90 degree rotation, so swap the requested width and height.
@@ -424,6 +425,10 @@ void MovieDecoder::initializeFilterGraph(const AVRational& timeBase, const std::
         previous = appendFilter(previous, "rotate", "thumb_rotate", "PI");
     } else if (rotation != -1) {
         previous = appendFilter(previous, "transpose", "thumb_transpose", std::to_string(rotation));
+    }
+
+    if (mirrored) {
+        previous = appendFilter(previous, "hflip", "thumb_mirror", "");
     }
 
     checkRc(avfilter_link(previous, 0, m_pFilterSink, 0), "Failed to link final filter");
@@ -700,8 +705,9 @@ void MovieDecoder::checkRc(int ret, const std::string& message) const
     }
 }
 
-int32_t MovieDecoder::getStreamRotation() const
+int32_t MovieDecoder::getStreamRotation(bool& mirrored) const
 {
+    mirrored = false;
     if (!m_pVideoStream || !m_pVideoStream->codecpar) {
         return -1;
     }
@@ -713,8 +719,17 @@ int32_t MovieDecoder::getStreamRotation() const
         AV_PKT_DATA_DISPLAYMATRIX);
 
     if (side_data && side_data->size >= sizeof(int32_t) * 9) {
-        const int32_t* matrix = reinterpret_cast<const int32_t*>(side_data->data);
-        auto angle            = lround(av_display_rotation_get(matrix));
+        int32_t matrix[9];
+        memcpy(matrix, side_data->data, sizeof(matrix));
+
+        // A negative determinant means the video is mirrored as well as rotated.
+        mirrored = static_cast<int64_t>(matrix[0]) * matrix[4] < static_cast<int64_t>(matrix[1]) * matrix[3];
+        if (mirrored) {
+            // Take the horizontal flip out, what is left is the rotation that comes before it.
+            av_display_matrix_flip(matrix, 1, 0);
+        }
+
+        auto angle = lround(av_display_rotation_get(matrix));
         if (angle < -135) {
             return 3;
         } else if (angle > 45 && angle < 135) {

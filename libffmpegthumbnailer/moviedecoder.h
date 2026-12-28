@@ -79,7 +79,7 @@ private:
     void drainDolbyVisionFilter();
 
     bool getVideoPacket();
-    int32_t getStreamRotation() const;
+    int32_t getStreamRotation(bool& mirrored) const;
     std::string createScaleString(const std::string& size, bool maintainAspectRatio);
 
     void checkRc(int ret, const std::string& message) const;
